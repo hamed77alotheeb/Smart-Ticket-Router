@@ -1,19 +1,96 @@
-# 🎯 Smart Ticket Router API | خدمة توجيه تذاكر العملاء (FastAPI + Arabic NLP)
+# 🎯 Smart Ticket Router AI | النظام الذكي لتصنيف وتوجيه رسائل العملاء
 
-A lightweight, modular **FastAPI** microservice for Arabic customer support ticket routing, priority escalation, and safety guardrails. Built with a clean separation between offline training (`train_model.py`), inference/guardrails (`router_engine.py`), and REST API serving (`app.py`).
+نظام ذكاء اصطناعي وهندسة خلفية (**Backend Microservice**) مبني باستخدام **FastAPI** و **Scikit-Learn**، صُمّم لمساعدة الشركات ومراكز خدمة العملاء على أتمتة فرز الرسائل والشكاوى الواردة باللغة العربية، وتحديد درجة الاستعجال، وتوجيه كل تذكرة إلى القسم المختص مع اقتراح رد فوري وجاهز للموظف.
 
-## 📸 Screenshots
-![Dashboard & Inference](demo_ticket_1.png)
-![FastAPI Swagger Documentation](demo_ticket_2.png)
+---
 
-## ⚙️ Architecture & Engineering Highlights
-- **Modular Inference Pipeline:** Decoupled training pipeline (`joblib` serialization) from API serving so the baseline `TF-IDF + LogisticRegression` classifier can be seamlessly swapped with a fine-tuned Arabic Transformer (e.g., `MARBERTv2`).
-- **Arabic Text Normalization:** Custom preprocessing for diacritics removal and character normalization (`أ/إ/آ`, `ة/ه`, `ى/ي`).
-- **Production Guardrails:**
-  - Pre-inference **Abuse & Escalation Filter** to catch hostile messages immediately.
-  - Post-inference **Confidence Thresholding (`45%`)** to route uncertain/out-of-domain messages to human triage instead of returning false classifications.
-- **REST API & Auto-Docs:** Validated JSON endpoints (`POST /api/analyze`, `GET /api/metrics`) with interactive Swagger UI (`/docs`) and an integrated dark RTL testing dashboard.
+## 💡 المشكلة والحل (Problem & Solution)
+تستقبل الشركات يومياً مئات الرسائل المتنوعة عبر المواقع والتطبيقات والواتساب (أعطال فنية، شكاوى مالية، استفسارات مبيعات، ومشاكل شحن). الفرز اليدوي يسبب تأخيراً في التعامل مع الحالات الحرجة مثل الخصم المالي الخاطئ أو توقف الخدمة.
 
+يقوم **Smart Ticket Router AI** باستقبال نص رسالة العميل عبر واجهة برمجية (**REST API**)، وتحليلها خلال أجزاء من الثانية لاتخاذ قرار متكامل يشمل:
+- **القسم المختص** (دعم فني، شكوى مالية، مبيعات واستفسار، شحن وتوصيل).
+- **درجة الأولوية وزمن الاستجابة المطلوب (SLA)**.
+- **نسبة الثقة وتوزيع الاحتمالات** على جميع الأقسام بشفافية.
+- **رد احترافي مقترح** مخصص باسم العميل وجاهز للإرسال أو التعديل.
 
-👨‍💻 Developer
-Hamed Al-Otheeb (حميد العذيب) — AI & Backend Engineering
+---
+
+## ⚙️ كيف يعمل النظام من الداخل؟ (System Pipeline)
+يمر كل نص عربي يدخل إلى النظام بـ **4 مراحل هندسية متسلسلة** لضمان الدقة ومنع القرارات الخاطئة:
+
+1. **تنظيف وتوحيد النص العربي (`Arabic Text Normalization`):**
+   إزالة التشكيل والرموز الزائدة وتوحيد أشكال الحروف (`أ / إ / آ ← ا`، `ة ← ه`، `ى ← ي`) حتى يتعرف النموذج على الكلمات مهما اختلف إملاء العميل.
+2. **طبقة الحماية ورصد الإساءة (`Pre-Inference Abuse Guardrail`):**
+   فحص الرسالة قبل دخولها إلى المصنّف؛ في حال وجود ألفاظ مسيئة أو غضب حاد يتم إيقاف الردود التسويقية التقليدية، وتصعيد التذكرة فوراً إلى **إدارة الجودة والشكاوى الحرجة** برد حازم ومهني.
+3. **التصنيف وحساب الاحتمالات (`NLP Classification Engine`):**
+   استخدام خط أنابيب مدرّب (`TF-IDF char_wb 2-5` + `LogisticRegression`) لالتقاط جذور الكلمات العربية وحساب نسبة احتمال انتماء الرسالة لكل قسم من الأقسام الأربعة.
+4. **عتبة الثقة وفرز الحالات الغامضة (`Confidence Thresholding`):**
+   إذا كانت ثقة النموذج أقل من **`45%`** (رسالة غير واضحة أو خارج نطاق خدمات الشركة)، يرفض النظام التخمين العشوائي ويحوّل التذكرة تلقائياً إلى **المراجعة البشرية (`Human Triage`)**.
+
+---
+
+## 🏗️ هيكلة المشروع وفصل المسؤوليات (Modular Architecture)
+صُمّم الكود ببنية برمجية نظيفة تفصل بين التدريب والتشغيل، مما يسمح باستبدال النموذج الأساسي مستقبلاً بأي نموذج عميق (مثل `MARBERTv2`) دون تعديل واجهة الـ API:
+
+| الملف | الوظيفة الهندسية |
+| :--- | :--- |
+| **`generate_tickets.py`** | إعداد وتوليد مجموعة بيانات التذاكر العربية المتوازنة عبر 4 أقسام. |
+| **`train_model.py`** | تدريب نموذج التصنيف (Offline Training)، تقييم الدقة على بيانات اختبار مستقلة (80/20)، وحفظ النموذج في `models/ticket_classifier.joblib`. |
+| **`router_engine.py`** | المحرك الأساسي: تنظيف النص العربي، تحميل النموذج، تطبيق طبقات الحماية (Guardrails)، وحساب الأولوية والرد المقترح. |
+| **`app.py`** | خادم **FastAPI** الذي يوفر نقاط الـ REST API، وتوثيق Swagger التلقائي (`/docs`)، ولوحة التحكم العربية الداكنة. |
+
+---
+
+## 🔌 التكامل البرمجي (REST API Endpoints)
+النظام جاهز للربط المباشر مع أي موقع ويب، تطبيق جوال (Flutter/Android)، أو بوت واتساب عبر نقاط الاتصال التالية:
+
+- **`POST /api/analyze`**: استقبال رسالة العميل وإرجاع قرار التوجيه بصيغة `JSON`.
+- **`GET /api/metrics`**: عرض دقة النموذج وإحصائيات التدريب المحفوظة.
+- **`GET /docs`**: واجهة **Swagger UI** التفاعلية لتوثيق واختبار الـ API.
+
+**مثال على الطلب والاستجابة (`JSON`):**
+```json
+// Request -> POST /api/analyze
+{
+  "customer_name": "أحمد المنصور",
+  "message": "تم خصم مبلغ الفاتورة مرتين من حسابي البنكي بالخطأ أرجو الاسترجاع فوراً"
+}
+
+// Response
+{
+  "category": "شكوى مالية",
+  "confidence": 94.6,
+  "priority": "عاجل جداً 🔴",
+  "sla_target": "الرد خلال 15 دقيقة",
+  "department": "القسم المالي والفوترة (Billing & Finance)"
+}
+```
+
+---
+
+## 📸 لقطات من النظام (System Showcase)
+
+### 1. الواجهة التنفيذية وتوجيه الشكاوى المالية العاجلة
+![الواجهة الرئيسية وتوجيه الشكاوى العاجلة](demo_ticket_1.jpg)
+
+### 2. تصنيف أعطال الدعم الفني وتوزيع نسب الثقة
+![تصنيف الدعم الفني وتوزيع الاحتمالات](demo_ticket_2.png)
+
+### 3. اختبار إضافي لحالات الفرز والاستجابة
+![اختبار حالات الفرز والرد التلقائي](demo_ticket_3.png)
+
+### 4. توثيق الواجهة البرمجية التفاعلي (FastAPI Swagger UI)
+![توثيق الواجهة البرمجية Swagger API](demo_api.png)
+
+---
+
+## 🛠️ التقنيات المستخدمة (Tech Stack)
+- **Language:** Python
+- **Backend & API:** FastAPI, Uvicorn, Pydantic
+- **NLP & Machine Learning:** Scikit-Learn (`TF-IDF`, `LogisticRegression`, `Pipeline`), Joblib, Pandas
+- **Frontend Dashboard:** Custom Dark RTL HTML5 / CSS3 / JavaScript
+
+---
+
+## 👨‍💻 المطوّر (Developer)
+**حميد العذيب (Hamed Al-Otheeb)** — AI & Backend Engineering
