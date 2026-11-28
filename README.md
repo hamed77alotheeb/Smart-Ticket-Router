@@ -14,16 +14,6 @@ A lightweight, modular **FastAPI** microservice for Arabic customer support tick
   - Post-inference **Confidence Thresholding (`45%`)** to route uncertain/out-of-domain messages to human triage instead of returning false classifications.
 - **REST API & Auto-Docs:** Validated JSON endpoints (`POST /api/analyze`, `GET /api/metrics`) with interactive Swagger UI (`/docs`) and an integrated dark RTL testing dashboard.
 
-## 🚀 Run Locally
-```bash
-git clone [https://github.com/hamed77alotheeb/Smart-Ticket-Router.git](https://github.com/hamed77alotheeb/Smart-Ticket-Router.git)
-cd Smart-Ticket-Router
-pip install -r requirements.txt
-python generate_tickets.py
-python train_model.py
-python app.py
-
-```
 
 👨‍💻 Developer
 Hamed Al-Otheeb (حميد العذيب) — AI & Backend Engineering
